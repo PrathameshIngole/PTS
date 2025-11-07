@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="Project Tracking System"
+    />
+    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
+    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <title>Project Tracker</title>
+    <script>
+      // Disable React Error Overlay for ResizeObserver errors
+      window.addEventListener('error', function(e) {
+        if (e.message.includes('ResizeObserver loop') || 
+            e.message.includes('ResizeObserver was unable')) {
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          console.warn('ResizeObserver error suppressed');
+          return true;
+        }
+      }, true);
+      
+      // Patch console.error for ResizeObserver errors
+      const originalConsoleError = console.error;
+      console.error = function() {
+        if (arguments[0] && 
+            typeof arguments[0] === 'string' && 
+            arguments[0].includes('ResizeObserver')) {
+          return;
+        }
+        return originalConsoleError.apply(this, arguments);
+      };
+
+      // Directly modify the React Error Overlay when it loads
+      const disableReactErrorOverlay = setInterval(function() {
+        if (window.__REACT_ERROR_OVERLAY__) {
+          const originalStartReportingRuntimeErrors = window.__REACT_ERROR_OVERLAY__.startReportingRuntimeErrors;
+          
+          window.__REACT_ERROR_OVERLAY__.startReportingRuntimeErrors = function(options) {
+            if (options && options.onError) {
+              const originalOnError = options.onError;
+              options.onError = function(error) {
+                if (error && error.message && error.message.includes('ResizeObserver')) {
+                  console.warn('Prevented ResizeObserver error from showing in overlay');
+                  return;
+                }
+                return originalOnError.apply(this, arguments);
+              };
+            }
+            return originalStartReportingRuntimeErrors.apply(this, arguments);
+          };
+          
+          // If it's already been started, restart it with our version
+          if (window.__REACT_ERROR_OVERLAY__.startReportingRuntimeErrors.isStarted) {
+            window.__REACT_ERROR_OVERLAY__.stopReportingRuntimeErrors();
+            window.__REACT_ERROR_OVERLAY__.startReportingRuntimeErrors({
+              onError: function(error) {
+                if (error && error.message && error.message.includes('ResizeObserver')) {
+                  return;
+                }
+                console.error('Error:', error);
+              },
+              launchEditorEndpoint: '',
+            });
+          }
+          
+          console.log('Successfully patched React Error Overlay');
+          clearInterval(disableReactErrorOverlay);
+        }
+      }, 100);
+    </script>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html> 

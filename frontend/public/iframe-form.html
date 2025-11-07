@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alternative Submission Form</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background-color: #f5f5f5;
+    }
+    h1 {
+      font-size: 24px;
+      margin-bottom: 20px;
+      color: #d32f2f;
+    }
+    p {
+      margin-bottom: 16px;
+      font-size: 14px;
+    }
+    label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 8px;
+    }
+    input, textarea, select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 16px;
+      margin-bottom: 16px;
+      box-sizing: border-box;
+    }
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+    button {
+      padding: 12px 20px;
+      background-color: #1976d2;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 16px;
+      margin-top: 20px;
+    }
+    .error {
+      color: #d32f2f;
+      margin-top: 16px;
+      font-weight: bold;
+    }
+    .success {
+      color: #2e7d32;
+      margin-top: 16px;
+      font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+  <h1>Direct Submission Form</h1>
+  <p><strong>Instructions:</strong> This form bypasses React completely. Fill in the details below and click Submit.</p>
+  
+  <form id="direct-form">
+    <div>
+      <label for="title">Title *</label>
+      <input type="text" id="title" name="title" placeholder="Enter submission title" required>
+    </div>
+    
+    <div>
+      <label for="description">Description *</label>
+      <textarea id="description" name="description" placeholder="Enter submission description" required></textarea>
+    </div>
+    
+    <div>
+      <label for="group-id">Group ID *</label>
+      <input type="text" id="group-id" name="group" placeholder="Enter your group ID" required>
+    </div>
+    
+    <div>
+      <label for="project-id">Project ID *</label>
+      <input type="text" id="project-id" name="project" placeholder="Enter project ID" required>
+    </div>
+    
+    <button type="submit" id="submit-btn">Submit Form</button>
+  </form>
+  
+  <div id="status"></div>
+  
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const form = document.getElementById('direct-form');
+      const status = document.getElementById('status');
+      const submitBtn = document.getElementById('submit-btn');
+      
+      // Try to get groups from parent window
+      try {
+        if (window.parent && window.parent.projectGroups) {
+          const groups = window.parent.projectGroups;
+          console.log('Found group data from parent window:', groups.length);
+          
+          // Create group selection dropdown
+          const groupIdInput = document.getElementById('group-id');
+          const groupContainer = groupIdInput.parentElement;
+          
+          // Create a select element instead
+          const selectElement = document.createElement('select');
+          selectElement.id = 'group-id';
+          selectElement.name = 'group';
+          selectElement.required = true;
+          
+          // Add default option
+          const defaultOption = document.createElement('option');
+          defaultOption.value = '';
+          defaultOption.textContent = 'Select a group';
+          selectElement.appendChild(defaultOption);
+          
+          // Add options for each group
+          groups.forEach(group => {
+            const option = document.createElement('option');
+            option.value = group.id;
+            option.textContent = `${group.name} (Project: ${group.projectId})`;
+            option.setAttribute('data-project-id', group.projectId);
+            selectElement.appendChild(option);
+          });
+          
+          // Replace input with select
+          groupIdInput.parentNode.replaceChild(selectElement, groupIdInput);
+          
+          // Add change event to automatically set project ID
+          selectElement.addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const projectId = selectedOption.getAttribute('data-project-id');
+            if (projectId) {
+              document.getElementById('project-id').value = projectId;
+            }
+          });
+        }
+      } catch (error) {
+        console.error('Error accessing parent window groups:', error);
+      }
+      
+      // Add event listener for form submission
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        // Get form values
+        const title = document.getElementById('title').value.trim();
+        const description = document.getElementById('description').value.trim();
+        const groupId = document.getElementById('group-id').value.trim();
+        const projectId = document.getElementById('project-id').value.trim();
+        
+        // Validate
+        if (!title) {
+          status.textContent = 'Error: Title is required';
+          status.className = 'error';
+          return;
+        }
+        
+        if (!description) {
+          status.textContent = 'Error: Description is required';
+          status.className = 'error';
+          return;
+        }
+        
+        if (!groupId) {
+          status.textContent = 'Error: Group ID is required';
+          status.className = 'error';
+          return;
+        }
+        
+        if (!projectId) {
+          status.textContent = 'Error: Project ID is required';
+          status.className = 'error';
+          return;
+        }
+        
+        // Create payload
+        const payload = {
+          title: title,
+          description: description,
+          group: groupId,
+          project: projectId,
+          attachments: [],
+          bypassValidation: true,
+          forceCreate: true
+        };
+        
+        // Disable button
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting...';
+        
+        // Show submitting status
+        status.textContent = 'Submitting...';
+        status.className = '';
+        
+        // Get token from localStorage
+        const token = localStorage.getItem('token');
+        
+        // Submit using fetch
+        fetch('/api/submissions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': token ? `Bearer ${token}` : ''
+          },
+          body: JSON.stringify(payload)
+        })
+        .then(response => {
+          if (!response.ok) {
+            return response.text().then(text => {
+              throw new Error(`Server error (${response.status}): ${text}`);
+            });
+          }
+          return response.json();
+        })
+        .then(data => {
+          console.log('Submission successful:', data);
+          status.textContent = 'Submission successful! Redirecting...';
+          status.className = 'success';
+          
+          // Redirect to the submission details page
+          setTimeout(() => {
+            window.parent.location.href = `/submissions/${data.data._id}`;
+          }, 2000);
+        })
+        .catch(error => {
+          console.error('Error creating submission:', error);
+          status.textContent = `Error: ${error.message}`;
+          status.className = 'error';
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Form';
+        });
+      });
+    });
+  </script>
+</body>
+</html> 
